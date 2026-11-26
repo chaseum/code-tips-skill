@@ -10,8 +10,11 @@ pair so the guidance is concrete rather than aspirational.
 | File | What it is |
 |---|---|
 | `SKILL.md` | The skill itself — frontmatter plus the full rule list |
-| `references/snippets.md` | Every rule with a before/after code example |
-| `references/developer-rules.md` | The same rules written as numbered, enforceable directives |
+| `references/snippets.md` | Before/after examples grouped by topic |
+| `references/developer-rules.md` | Numbered rules with directives and before/after examples |
+| `references/design-patterns.md` | S4 Codes patterns with before/after examples and tradeoffs |
+| `references/s4-sources.md` | S4 Codes source ledger and weekly intake procedure |
+| `references/instagram-backlog.md` | Instagram Reel inventory and review status |
 
 ## Use it
 
@@ -37,5 +40,6 @@ small, test-backed iterations.
 
 ## Attribution
 
-The principles come from Robert C. Martin's *Clean Code*. The rules and code
-examples here are original restatements written for use as an agent skill.
+The Clean Code principles come from Robert C. Martin's *Clean Code*. The
+developer rules and design-pattern guide cite S4 Codes where the videos
+informed the guidance. The repo uses original restatements and code examples.

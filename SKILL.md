@@ -7,7 +7,8 @@ description: >
   for readability, refactor a long function, improve variable or function names,
   decide whether a comment is worth keeping, replace error codes with exceptions,
   wrap a third-party library, write or clean up unit tests, use test-driven
-  development, or asks "is this clean code?" / "how would you refactor this?".
+  development, evaluate a design pattern, or asks "is this clean code?" /
+  "how would you refactor this?".
 ---
 
 # Code Tips
@@ -28,6 +29,7 @@ do not refactor code that already reads clearly.
 **Naming**
 
 - Names answer why a value exists, not what type it is.
+- Name domain decisions for what they mean to the caller. See [rule 1.13](references/developer-rules.md#113-name-functions-for-why-the-caller-uses-them).
 - Never let a name lie — `accountList` that holds a map is disinformation.
 - Different names must mean different behavior, not `getUser` / `getUserInfo` / `getUserData`.
 - If you can't pronounce it, you can't discuss it in review.
@@ -93,8 +95,21 @@ do not refactor code that already reads clearly.
 
 ## Reference
 
-`references/snippets.md` — every rule above with a before/after code pair.
+See [Snippets](references/snippets.md) for before-and-after examples by topic, including naming, tests, classes, and contracts.
 `references/developer-rules.md` — the same material as numbered, enforceable
 rules suitable for pasting into an `AGENTS.md` or a review checklist; read its
 relevant numbered sections when auditing naming, class or module design, or
 unit tests, including when using tests to protect a production refactor.
+
+## Contracts and extension points
+
+- Define interfaces around the operations the caller actually uses.
+- Introduce an extension point when a recurring change reaches stable workflow code.
+- Keep the same input requirements and observable guarantees across interchangeable implementations.
+- Let a workflow own the contract it needs and supply infrastructure adapters at the boundary.
+
+See [rules 10.5–10.8](references/developer-rules.md#105-define-interfaces-around-what-the-caller-uses) for before-and-after examples.
+
+## Design patterns
+
+Use the [design-pattern examples](references/design-patterns.md) when the code exhibits the stated problem. Check the tradeoffs before adding a new construction or configuration layer.

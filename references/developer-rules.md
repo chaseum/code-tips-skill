@@ -295,6 +295,36 @@ Object.freeze(config);
 
 # 2. Functions and Control Flow
 
+## 1.13 Name functions for why the caller uses them
+
+**Directive:** Name a domain decision after what it means to the caller, keeping thresholds and implementation details in the body.
+
+**Rationale:** The call site communicates intent and the name stays accurate when the underlying policy changes.
+
+### Anti-Pattern
+
+```javascript
+function hasAtLeastThreeAttendees(attendeeCount) {
+  return attendeeCount >= 3;
+}
+
+const confirmWorkshop = hasAtLeastThreeAttendees(4);
+```
+
+### Enforced Pattern
+
+```javascript
+function meetsWorkshopQuorum(attendeeCount) {
+  return attendeeCount >= 3;
+}
+
+const confirmWorkshop = meetsWorkshopQuorum(4);
+```
+
+A general-purpose numeric predicate may still describe the operation itself.
+
+[S4 Codes, naming a decision at the caller's level, around 0:22](https://www.instagram.com/reel/DcvnJyKDG7u/)
+
 ## 2.1 Keep functions small
 
 **Directive:** Extract loops, branches, and low-level details behind well-named functions until the main function reads as a concise sequence of intent.
@@ -1769,7 +1799,7 @@ class Checkout {
 
 ## 10.1 Give each class one job and one reason to change
 
-**Directive:** Keep one job in each class and split it when its methods serve distinct purposes or its honest name requires an “and.”
+**Directive:** Group behavior that changes for the same stakeholder or policy. Split a class when independently changing responsibilities repeatedly bring unrelated edits into it.
 
 **Rationale:** Each class should change for one reason so a change to one job cannot break an unrelated one.
 
@@ -1802,6 +1832,10 @@ class InvoiceMailer {
   sendReceipt() {}
 }
 ```
+
+Use the groups that request changes to identify the boundary. A name with “and” can signal competing responsibilities worth inspecting.
+
+[S4 Codes, stakeholders as reasons to change, around 0:47](https://www.instagram.com/reel/DeMT0xMDKJo/)
 
 ## 10.2 Keep logic with the data it changes
 
@@ -1885,6 +1919,8 @@ class Parcel {
 }
 ```
 
+[S4 Codes, grouping extracted methods by the data they use, around 0:54](https://www.instagram.com/reel/DdgiSIqDBFd/)
+
 ## 10.3 Separate workflow policy from implementation detail
 
 **Directive:** Make each module either declare and delegate workflow steps or implement their details, and move the details out when it does both.
@@ -1965,3 +2001,168 @@ test("cart total", () => {
   expect(cart.total()).toBe(30);
 });
 ```
+
+## 10.5 Define interfaces around what the caller uses
+
+**Directive:** Give a caller a contract with only the operations it needs when implementations support different capabilities.
+
+**Rationale:** A narrow contract lets read-only implementations satisfy readers without stubbing unrelated write operations.
+
+### Anti-Pattern
+
+```typescript
+interface ScheduleStore {
+  list(): string[];
+  publish(event: string): void;
+}
+
+function showSchedule(store: ScheduleStore): string {
+  return store.list().join(", ");
+}
+
+const archive: ScheduleStore = {
+  list: () => ["Orientation"],
+  publish() {
+    throw new Error("Archive is read-only");
+  },
+};
+
+console.log(showSchedule(archive));
+```
+
+### Enforced Pattern
+
+```typescript
+interface ScheduleReader {
+  list(): string[];
+}
+
+interface SchedulePublisher {
+  publish(event: string): void;
+}
+
+function showSchedule(reader: ScheduleReader): string {
+  return reader.list().join(", ");
+}
+
+const archive: ScheduleReader = {
+  list: () => ["Orientation"],
+};
+
+console.log(showSchedule(archive));
+```
+
+Use the publisher interface at the publishing boundary when that caller exists. Keep operations together when consumers consistently use them as a unit.
+
+[S4 Codes, Interface Segregation Principle, storage example around 0:59](https://www.instagram.com/reel/DfZjsFyzB_T/)
+
+## 10.6 Protect a demonstrated point of variation
+
+**Directive:** When a recurring kind of change forces edits to stable workflow code, give that variation a narrow extension point and select the implementation at the boundary.
+
+**Rationale:** A new implementation can be added without reopening the workflow that uses it.
+
+### Anti-Pattern
+
+```javascript
+function exportSchedule(format, sessions) {
+  if (format === "json") return JSON.stringify(sessions);
+  if (format === "text") return sessions.join("\n");
+  throw new Error(`Unsupported format: ${format}`);
+}
+```
+
+### Enforced Pattern
+
+```javascript
+function exportSchedule(formatter, sessions) {
+  return formatter(sessions);
+}
+
+const textFormatter = sessions => sessions.join("\n");
+const result = exportSchedule(textFormatter, ["Orientation", "Workshop"]);
+```
+
+A straightforward branch is sufficient when the set of cases is stable. See also [Factory](design-patterns.md#dp-05--move-implementation-selection-out-of-the-consumer).
+
+[S4 Codes, Open–Closed Principle, choosing the change to protect against around 1:40](https://www.instagram.com/reel/DerNZlmDMU8/)
+
+## 10.7 Preserve the caller's contract across implementations
+
+**Directive:** Make each interchangeable implementation honor the same input requirements and observable guarantees, including the agreed failure behavior.
+
+**Rationale:** Callers can substitute implementations without type checks or workarounds for promises an implementation cannot keep.
+
+### Anti-Pattern
+
+```javascript
+class InMemoryQueue {
+  items = [];
+  add(item) {
+    this.items.push(item);
+  }
+}
+
+class QueueSnapshot extends InMemoryQueue {
+  add() {
+    throw new Error("Snapshot is read-only");
+  }
+}
+```
+
+### Enforced Pattern
+
+```javascript
+class InMemoryQueue {
+  items = [];
+  add(item) {
+    this.items.push(item);
+  }
+}
+
+function snapshotQueue(queue) {
+  return Object.freeze([...queue.items]);
+}
+```
+
+Here a snapshot is a read-only value with its own contract. The queue consumer still accepts any implementation that supports adding items.
+
+[S4 Codes, Liskov Substitution Principle, observable promises around 1:02](https://www.instagram.com/reel/DfUdU6fset_/)
+
+## 10.8 Put the dependency contract on the policy side
+
+**Directive:** When a workflow depends on infrastructure that varies or needs substitution in tests, make the workflow accept the operation it needs and supply the adapter at the application boundary.
+
+**Rationale:** The workflow stays independent of the infrastructure's construction and API.
+
+### Anti-Pattern
+
+```javascript
+async function sendReminder(user, message) {
+  const response = await fetch("/email", {
+    method: "POST",
+    body: JSON.stringify({ recipient: user.email, message }),
+  });
+  if (!response.ok) throw new Error("Could not send reminder");
+}
+```
+
+### Enforced Pattern
+
+```javascript
+async function sendReminder(deliver, user, message) {
+  await deliver(user.email, message);
+}
+
+async function deliverViaEmail(recipient, message) {
+  const response = await fetch("/email", {
+    method: "POST",
+    body: JSON.stringify({ recipient, message }),
+  });
+  if (!response.ok) throw new Error("Could not send reminder");
+}
+```
+
+Production supplies `deliverViaEmail`. Tests can supply an operation that records what it received. Apply this where the dependency boundary serves a concrete need.
+
+[S4 Codes, Dependency Inversion Principle, database adapters around 0:48](https://www.instagram.com/reel/DfetS4HTGtr/)

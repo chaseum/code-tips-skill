@@ -189,6 +189,72 @@ function calculateTotal(price, tax, quantity) {
 }
 ```
 
+### 1.12 Scale function names to their context
+**Directive:** Give narrowly scoped helpers specific names that distinguish them from neighboring operations, and keep widely visible general operations concise.
+
+**Rationale:** Helpers in a narrow context compete with similar names, while broadly used operations are distinct by context and benefit from concise call sites.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+class CsvImporter {
+  private open() {}
+  private open() {}
+  private open() {}
+  private read(handle: Handle) {}
+  private read(handle: Handle) {}
+  private write(row: Row, reason: string) {}
+  private write(offset: number) {}
+  private close() {}
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+class CsvImporter {
+  private openSourceFileForStreaming() {}
+  private openRejectsFileForWriting() {}
+  private openCheckpointFileForResuming() {}
+}
+
+File.open(path);
+Math.log(value);
+JSON.parse(text);
+Object.freeze(config);
+```
+
+# 2. Functions and Control Flow
+
+### 1.13 Name functions for why the caller uses them
+**Directive:** Name a domain decision after what it means to the caller, keeping thresholds and implementation details in the body.
+
+**Rationale:** The call site communicates intent and the name stays accurate when the underlying policy changes.
+
+#### Anti-Pattern (Bad Code)
+
+```javascript
+function hasAtLeastThreeAttendees(attendeeCount) {
+  return attendeeCount >= 3;
+}
+
+const confirmWorkshop = hasAtLeastThreeAttendees(4);
+```
+
+#### Enforced Pattern (Good Code)
+
+```javascript
+function meetsWorkshopQuorum(attendeeCount) {
+  return attendeeCount >= 3;
+}
+
+const confirmWorkshop = meetsWorkshopQuorum(4);
+```
+
+A general-purpose numeric predicate may still describe the operation itself.
+
+[S4 Codes, naming a decision at the caller's level, around 0:22](https://www.instagram.com/reel/DcvnJyKDG7u/)
+
 ### Video 8: Small Functions
 **Principle:** Keep functions small by moving low-level details behind names that explain the operation being performed.
 
@@ -1357,3 +1423,581 @@ it('charges the card', async () => {
   expect(order.paid).toBe(true);
 });
 ```
+
+## Unit Tests
+
+### 9.1 Keep tests one step ahead of production code
+**Directive:** Write only enough test code to fail, then only enough production code to pass, and repeat that cycle for each new behavior.
+
+**Rationale:** Alternating the smallest failing test with the smallest passing implementation ensures every production line exists because a test required it.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+export function canEdit(user, post) {
+  return post.authorId === user.id;
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+const post = { authorId: "ana" };
+
+test("the author can edit", () => {
+  expect(canEdit({ id: "ana" }, post)).toBe(true);
+});
+
+test("anyone else cannot", () => {
+  expect(canEdit({ id: "bo" }, post)).toBe(false);
+});
+
+export function canEdit(user, post) {
+  return post.authorId === user.id;
+}
+```
+
+### 9.2 Keep test code clean
+**Directive:** Refactor tests for readability and maintainability whenever their clutter or tangling obscures the behavior they protect.
+
+**Rationale:** Tests that remain easy to read also remain easy to update instead of being skipped when production behavior changes.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+it.skip("ships free over 100", () => {
+  const cart = new Cart();
+  cart.add({ sku: "book", price: 120 });
+  const zone = ShippingZone.lookup("domestic");
+  const quote = new ShippingCalculator(zone).quote(cart.items);
+  expect(quote.total).toBe(0);
+});
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+it("ships free over 100", () => {
+  expect(shipping(120)).toBe(0);
+});
+```
+
+### 9.3 Use tests to keep code changeable
+**Directive:** Protect observable behavior with tests before replacing a slow, tangled, or hard-to-read implementation.
+
+**Rationale:** A focused suite makes code flexible, maintainable, and reusable by identifying exactly which behavior a refactor breaks.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+function duplicateEmails(users: User[]) {
+  const seen: string[] = [];
+  for (const u of users) {
+    const key = normalize(u.email);
+    const n = users.filter(
+      (x) => normalize(x.email) === key,
+    ).length;
+    if (n > 1 && !seen.includes(key)) seen.push(key);
+  }
+  return seen;
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+function duplicateEmails(users: User[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const u of users) {
+    const key = normalize(u.email);
+    if (seen.has(key))
+      repeated.add(key);
+    else seen.add(key);
+  }
+  return [...repeated];
+}
+```
+
+### 9.4 Structure tests as setup, action, and claim
+**Directive:** Express each test as three distinct parts that state the required world, run the core action once, and make only the final claim.
+
+**Rationale:** Separating setup, action, and claim reveals what a test checks instead of burying its purpose in mechanical boilerplate.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+test("rejects an expired card", () => {
+  const clock = new FixedClock("2026-01-01");
+  const card = new Card("4111111111111111", 12, 2020, "VISA");
+  const validator = new CardValidator(clock, defaultRules());
+  const result = validator.validate(card);
+  const codes = result.errors.map((error) => error.code);
+  expect(codes).toContain("EXPIRED");
+});
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+test("rejects an expired card", () => {
+  givenToday("2026-01-01");
+  const card = cardExpiring("12/2020");
+
+  const result = validate(card);
+
+  expectRejected(result, "EXPIRED");
+});
+```
+
+### 9.5 Test one concept at a time
+**Directive:** Split tests that assert separate behavioral promises into focused tests named for the single concept each one guards.
+
+**Rationale:** A single-concept test documents its promise and reports precisely which behavior failed without obscuring the behaviors that still pass.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+test("register", () => {
+  const user = register("sam@acme.io", "hunter2");
+  expect(user.email).toBe("sam@acme.io");
+  expect(user.role).toBe("member");
+  expect(user.verified).toBe(false);
+  expect(user.password).toBeUndefined();
+  expect(() => register("sam@acme.io", "x")).toThrow("TAKEN");
+});
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+test("creates an unverified member", () => {
+  const user = register("sam@acme.io", "hunter2");
+  expect(user.email).toBe("sam@acme.io");
+  expect(user.role).toBe("member");
+  expect(user.verified).toBe(false);
+});
+
+test("never exposes the password", () => {
+  const user = register("sam@acme.io", "hunter2");
+  expect(user.password).toBeUndefined();
+});
+
+test("rejects an email that is already registered", () => {
+  register("sam@acme.io", "hunter2");
+  expect(() => register("sam@acme.io", "x")).toThrow("TAKEN");
+});
+```
+
+### 9.6 Make unit tests F.I.R.S.T.
+**Directive:** Keep unit tests fast, independent, repeatable in any environment, self-validating with a clear pass or fail, and written just before the production code that makes them pass.
+
+**Rationale:** F.I.R.S.T. tests provide immediate reliable confidence without discouraging frequent execution or coupling production code to hard-to-test dependencies.
+
+#### Anti-Pattern (Bad Code)
+
+```javascript
+test("charges the card", async () => {
+  const gateway = new StripeGateway(process.env.STRIPE_KEY);
+  const checkout = new Checkout(gateway);
+
+  await checkout.charge(order);
+
+  console.log("Check Stripe to confirm the $20.00 charge");
+});
+```
+
+#### Enforced Pattern (Good Code)
+
+```javascript
+// checkout.test.js
+test("charges the card", async () => {
+  const gateway = new FakeGateway();
+  const checkout = new Checkout(gateway);
+
+  await checkout.charge(order);
+
+  expect(gateway.charged).toBe(2000);
+});
+
+// checkout.js
+class Checkout {
+  constructor(gateway) {
+    this.gateway = gateway;
+  }
+
+  async charge(order) {
+    return this.gateway.charge(order.total);
+  }
+}
+```
+
+# 10. Class and Module Design
+
+## Classes and Contracts
+
+### 10.1 Give each class one job and one reason to change
+**Directive:** Group behavior that changes for the same stakeholder or policy. Split a class when independently changing responsibilities repeatedly bring unrelated edits into it.
+
+**Rationale:** Each class should change for one reason so a change to one job cannot break an unrelated one.
+
+#### Anti-Pattern (Bad Code)
+
+```javascript
+class Invoice {
+  subtotal() {}
+  tax() {}
+  total() {}
+  emailBody() {}
+  send() {}
+  sendReminder() {}
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```javascript
+class Invoice {
+  subtotal() {}
+  tax() {}
+  total() {}
+}
+
+class InvoiceMailer {
+  emailBody() {}
+  send() {}
+  sendReminder() {}
+  sendReceipt() {}
+}
+```
+
+Use the groups that request changes to identify the boundary. A name with “and” can signal competing responsibilities worth inspecting.
+
+[S4 Codes, stakeholders as reasons to change, around 0:47](https://www.instagram.com/reel/DeMT0xMDKJo/)
+
+### 10.2 Keep logic with the data it changes
+**Directive:** When a long function's blocks share mutable local state, group that state with the methods that use it into cohesive classes and leave the function to coordinate them.
+
+**Rationale:** Keeping logic with its data makes code easier to change than shortening functions without creating clear ownership.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+function priceCart(cart: Cart): Quote {
+  let subtotal = 0;
+  let discount = 0;
+  let weight = 0;
+  let oversize = false;
+
+  for (const item of cart.items) {
+    const line = item.price * item.qty;
+    subtotal += line;
+    if (item.onSale) discount += line * 0.1;
+    weight += item.weightKg * item.qty;
+    if (item.lengthCm > 120) oversize = true;
+  }
+
+  let shipping = 5;
+  if (weight > 20) shipping = 12;
+  if (oversize) shipping = 25;
+
+  const total = subtotal - discount + shipping;
+  return { total, shipping };
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+function priceCart(cart: Cart): Quote {
+  const totals = new LineTotals();
+  const parcel = new Parcel();
+
+  for (const item of cart.items) {
+    totals.add(item);
+    parcel.add(item);
+  }
+
+  const shipping = parcel.shipping();
+  const total = totals.owed() + shipping;
+  return { total, shipping };
+}
+
+class LineTotals {
+  subtotal = 0;
+  discount = 0;
+
+  add(item: Item) {
+    const line = item.price * item.qty;
+    this.subtotal += line;
+    if (item.onSale) this.discount += line * 0.1;
+  }
+
+  owed() {
+    return this.subtotal - this.discount;
+  }
+}
+
+class Parcel {
+  weight = 0;
+  oversize = false;
+
+  add(item: Item) {
+    this.weight += item.weightKg * item.qty;
+    if (item.lengthCm > 120) this.oversize = true;
+  }
+
+  shipping() {
+    let shipping = 5;
+    if (this.weight > 20) shipping = 12;
+    if (this.oversize) shipping = 25;
+    return shipping;
+  }
+}
+```
+
+[S4 Codes, grouping extracted methods by the data they use, around 0:54](https://www.instagram.com/reel/DdgiSIqDBFd/)
+
+### 10.3 Separate workflow policy from implementation detail
+**Directive:** Make each module either declare and delegate workflow steps or implement their details, and move the details out when it does both.
+
+**Rationale:** Keeping policy and implementation detail in separate modules gives each one a single reason to change.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+class CheckoutService {
+  async placeOrder(cart: Cart, user: User) {
+    await this.stock.deduct(cart);
+
+    let fee = cart.weightKg * 4.5;
+    if (cart.subtotal > 100) fee = 0;
+    else if (user.hasPrime) fee /= 2;
+    const total = cart.subtotal + fee;
+
+    await this.payments.charge(user, total);
+    await this.orders.save(cart, user);
+    await this.email.confirmOrder(user);
+  }
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+class Pricing {
+  total(cart: Cart, user: User) {
+    let fee = cart.weightKg * 4.5;
+    if (cart.subtotal > 100) fee = 0;
+    else if (user.hasPrime) fee /= 2;
+    return cart.subtotal + fee;
+  }
+}
+
+class CheckoutService {
+  async placeOrder(cart: Cart, user: User) {
+    await this.stock.deduct(cart);
+    const total = this.pricing.total(cart, user);
+    await this.payments.charge(user, total);
+    await this.orders.save(cart, user);
+    await this.email.confirmOrder(user);
+  }
+}
+```
+
+### 10.4 Add a class only when it earns its place
+**Directive:** Add a class only when it enables isolated testing, removes duplication, names a concept, or holds new behavior so existing code need not change.
+
+**Rationale:** A class that provides none of these benefits adds a design element without making the code easier to change.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+class Order {}
+class OrderPricing {}
+class TaxPolicy {}
+class DiscountPolicy {}
+class OrderStore {}
+class EmailNotifier {}
+class SmsNotifier {}
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+class Cart {
+  total() {
+    return sum(this.items);
+  }
+}
+
+test("cart total", () => {
+  const cart = new Cart();
+  expect(cart.total()).toBe(30);
+});
+```
+
+### 10.5 Define interfaces around what the caller uses
+**Directive:** Give a caller a contract with only the operations it needs when implementations support different capabilities.
+
+**Rationale:** A narrow contract lets read-only implementations satisfy readers without stubbing unrelated write operations.
+
+#### Anti-Pattern (Bad Code)
+
+```typescript
+interface ScheduleStore {
+  list(): string[];
+  publish(event: string): void;
+}
+
+function showSchedule(store: ScheduleStore): string {
+  return store.list().join(", ");
+}
+
+const archive: ScheduleStore = {
+  list: () => ["Orientation"],
+  publish() {
+    throw new Error("Archive is read-only");
+  },
+};
+
+console.log(showSchedule(archive));
+```
+
+#### Enforced Pattern (Good Code)
+
+```typescript
+interface ScheduleReader {
+  list(): string[];
+}
+
+interface SchedulePublisher {
+  publish(event: string): void;
+}
+
+function showSchedule(reader: ScheduleReader): string {
+  return reader.list().join(", ");
+}
+
+const archive: ScheduleReader = {
+  list: () => ["Orientation"],
+};
+
+console.log(showSchedule(archive));
+```
+
+Use the publisher interface at the publishing boundary when that caller exists. Keep operations together when consumers consistently use them as a unit.
+
+[S4 Codes, Interface Segregation Principle, storage example around 0:59](https://www.instagram.com/reel/DfZjsFyzB_T/)
+
+### 10.6 Protect a demonstrated point of variation
+**Directive:** When a recurring kind of change forces edits to stable workflow code, give that variation a narrow extension point and select the implementation at the boundary.
+
+**Rationale:** A new implementation can be added without reopening the workflow that uses it.
+
+#### Anti-Pattern (Bad Code)
+
+```javascript
+function exportSchedule(format, sessions) {
+  if (format === "json") return JSON.stringify(sessions);
+  if (format === "text") return sessions.join("\n");
+  throw new Error(`Unsupported format: ${format}`);
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```javascript
+function exportSchedule(formatter, sessions) {
+  return formatter(sessions);
+}
+
+const textFormatter = sessions => sessions.join("\n");
+const result = exportSchedule(textFormatter, ["Orientation", "Workshop"]);
+```
+
+A straightforward branch is sufficient when the set of cases is stable. See also [Factory](design-patterns.md#dp-05--move-implementation-selection-out-of-the-consumer).
+
+[S4 Codes, Open–Closed Principle, choosing the change to protect against around 1:40](https://www.instagram.com/reel/DerNZlmDMU8/)
+
+### 10.7 Preserve the caller's contract across implementations
+**Directive:** Make each interchangeable implementation honor the same input requirements and observable guarantees, including the agreed failure behavior.
+
+**Rationale:** Callers can substitute implementations without type checks or workarounds for promises an implementation cannot keep.
+
+#### Anti-Pattern (Bad Code)
+
+```javascript
+class InMemoryQueue {
+  items = [];
+  add(item) {
+    this.items.push(item);
+  }
+}
+
+class QueueSnapshot extends InMemoryQueue {
+  add() {
+    throw new Error("Snapshot is read-only");
+  }
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```javascript
+class InMemoryQueue {
+  items = [];
+  add(item) {
+    this.items.push(item);
+  }
+}
+
+function snapshotQueue(queue) {
+  return Object.freeze([...queue.items]);
+}
+```
+
+Here a snapshot is a read-only value with its own contract. The queue consumer still accepts any implementation that supports adding items.
+
+[S4 Codes, Liskov Substitution Principle, observable promises around 1:02](https://www.instagram.com/reel/DfUdU6fset_/)
+
+### 10.8 Put the dependency contract on the policy side
+**Directive:** When a workflow depends on infrastructure that varies or needs substitution in tests, make the workflow accept the operation it needs and supply the adapter at the application boundary.
+
+**Rationale:** The workflow stays independent of the infrastructure's construction and API.
+
+#### Anti-Pattern (Bad Code)
+
+```javascript
+async function sendReminder(user, message) {
+  const response = await fetch("/email", {
+    method: "POST",
+    body: JSON.stringify({ recipient: user.email, message }),
+  });
+  if (!response.ok) throw new Error("Could not send reminder");
+}
+```
+
+#### Enforced Pattern (Good Code)
+
+```javascript
+async function sendReminder(deliver, user, message) {
+  await deliver(user.email, message);
+}
+
+async function deliverViaEmail(recipient, message) {
+  const response = await fetch("/email", {
+    method: "POST",
+    body: JSON.stringify({ recipient, message }),
+  });
+  if (!response.ok) throw new Error("Could not send reminder");
+}
+```
+
+Production supplies `deliverViaEmail`. Tests can supply an operation that records what it received. Apply this where the dependency boundary serves a concrete need.
+
+[S4 Codes, Dependency Inversion Principle, database adapters around 0:48](https://www.instagram.com/reel/DfetS4HTGtr/)
+
+## Design Patterns
+
+See the [design-pattern examples](design-patterns.md) for the five before-and-after pairs and when each pattern earns its place.
