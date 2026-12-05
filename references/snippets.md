@@ -2000,4 +2000,4 @@ Production supplies `deliverViaEmail`. Tests can supply an operation that record
 
 ## Design Patterns
 
-See the [design-pattern examples](design-patterns.md) for the five before-and-after pairs and when each pattern earns its place.
+See the [design-pattern examples](design-patterns.md) for before-and-after pairs and when each pattern earns its place.

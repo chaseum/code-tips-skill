@@ -9,8 +9,13 @@ Initial inventory on 2026-11-26. Each YouTube row records a Short and a longer c
 | Builder | CypKfWiypc4 | BhdAbOuXcYA | DP-03 |
 | Abstract Factory | SA6s99V2LiU | hOSfktmY1Hw | DP-04 |
 | Factory | GfGGPPxdKjo | oRrbdZ7iSgs | DP-05 |
+| Adapter | NnkaDratIaw | F1u6hXNSd2M | DP-06 |
+| Bridge | wiL65LA9xc0 | YeAVudES-pA | DP-07 |
+| Composite | g6Q_OwN9n84 | 8rn8ASKXWoE | DP-08 |
 
 The [Instagram Reels backlog](instagram-backlog.md) records 77 Reels found in the signed-in grid on 2026-11-26. Direct Reel URLs worked with yt-dlp. The initial review is complete. Five Reels match existing YouTube pattern lessons, and six posts did not contain applicable code guidance.
+
+The 2026-12-03 review added three Shorts, three companion uploads, and three matching Reels. Reels matched their Shorts in sampled frames and source descriptions.
 
 ## Weekly intake
 

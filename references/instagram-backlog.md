@@ -1,9 +1,12 @@
 # S4 Codes Instagram Reels
 
-The signed-in [Reels grid](https://www.instagram.com/s4.codes/reels/) exposed 77 unique links on 2026-11-26. Scrolling stopped returning new links. Each row has metadata from its direct Reel URL. Initial review completed against timestamped local transcripts and sampled frames. Technical lessons are mapped to the [developer rules](developer-rules.md) and the [design-pattern guide](design-patterns.md) by ID. Six posts had no applicable code guidance. Dates are Central.
+The signed-in [Reels grid](https://www.instagram.com/s4.codes/reels/) exposed 77 unique links on 2026-11-26. Scrolling stopped returning new links. Each row has metadata from its direct Reel URL. Initial review completed against timestamped local transcripts and sampled frames. Technical lessons are mapped to the [developer rules](developer-rules.md) and the [design-pattern guide](design-patterns.md) by ID. Six posts had no applicable code guidance. The 2026-12-03 review added three matching Reels for a total of 80 entries. Dates are Central.
 
-| Reel | Posted | Caption excerpt | Status |
+| Reel | Posted | Caption excerpt or topic | Status |
 | --- | --- | --- | --- |
+| [DgcgWYrT9Cc](https://www.instagram.com/reel/DgcgWYrT9Cc/) | 2026-12-02 | Give leaves and nested groups a shared operation. | DP-08 |
+| [DgXWtPATekB](https://www.instagram.com/reel/DgXWtPATekB/) | 2026-11-30 | Vary policies and implementations independently. | DP-07 |
+| [DgSNMJ6TIqF](https://www.instagram.com/reel/DgSNMJ6TIqF/) | 2026-11-28 | Wrap an incompatible interface for an existing caller. | DP-06 |
 | [DgNDf8zT71M](https://www.instagram.com/reel/DgNDf8zT71M/) | 2026-11-26 | Singleton Design Pattern - Make sure a class has exactly one instance, with one shared point of access. | DP-01 |
 | [DgKevsFz6ku](https://www.instagram.com/reel/DgKevsFz6ku/) | 2026-11-25 | Prototype Design Pattern - Create new objects by cloning an existing one instead of building from scratch. | DP-02 |
 | [DgCwWnvzlnd](https://www.instagram.com/reel/DgCwWnvzlnd/) | 2026-11-22 | Builder Design Pattern - Build a complex object step by step instead of through one giant constructor. | DP-03 |

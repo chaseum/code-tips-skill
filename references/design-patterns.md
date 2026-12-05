@@ -159,3 +159,86 @@ formatReport(createFormatter("text"), ["ready"]);
 ```
 
 [S4 Codes, Factory, separating payment selection from checkout](https://www.youtube.com/watch?v=GfGGPPxdKjo&t=45s)
+
+## DP-06 · Adapt an incompatible interface at the boundary
+
+Use Adapter when an existing dependency cannot meet the contract your callers use directly. Keep conversions and error translation in the adapter. If the dependency cannot provide the required guarantees, change the contract or choose another dependency.
+
+**Before**
+
+```javascript
+const legacyTimer = { elapsedSeconds: () => 90 };
+const elapsedLabel = () => `${legacyTimer.elapsedSeconds() * 1000} ms`;
+const expired = limitMs => legacyTimer.elapsedSeconds() * 1000 >= limitMs;
+```
+
+**After**
+
+```javascript
+const legacyTimer = { elapsedSeconds: () => 90 };
+const timer = {
+  elapsedMs: () => legacyTimer.elapsedSeconds() * 1000,
+};
+const elapsedLabel = () => `${timer.elapsedMs()} ms`;
+const expired = limitMs => timer.elapsedMs() >= limitMs;
+```
+
+[S4 Codes, Adapter, converting an incompatible sensor reading](https://www.youtube.com/watch?v=NnkaDratIaw&t=27s)
+
+## DP-07 · Compose two things that vary independently
+
+Use Bridge when each combination of a policy and implementation is becoming its own variant. Give the policy a stable implementation contract so adding a variant on either side leaves the other side alone. A direct implementation is often simpler if only one side varies.
+
+**Before**
+
+```javascript
+const emailReport = title => `email: Report: ${title}`;
+const chatReport = title => `chat: Report: ${title}`;
+const emailAlert = title => `email: Alert: ${title}`;
+const chatAlert = title => `chat: Alert: ${title}`;
+```
+
+**After**
+
+```javascript
+const sendEmail = message => `email: ${message}`;
+const sendChat = message => `chat: ${message}`;
+
+const report = (send, title) => send(`Report: ${title}`);
+const alert = (send, title) => send(`Alert: ${title}`);
+```
+
+[S4 Codes, Bridge, independent notification types and channels](https://www.youtube.com/watch?v=wiL65LA9xc0&t=35s)
+
+## DP-08 · Give leaves and groups a shared operation
+
+Use Composite when a tree contains both individual items and nested groups, and both can answer the same question. Let each group delegate to its children. Keep group-only operations separate and validate that the input is acyclic if it comes from elsewhere.
+
+**Before**
+
+```javascript
+function totalBytes(entry) {
+  if (entry.kind === "file") return entry.bytes;
+  if (entry.kind === "folder") {
+    return entry.children.reduce((sum, child) => sum + totalBytes(child), 0);
+  }
+  throw new Error("Unknown entry");
+}
+
+const file = bytes => ({ kind: "file", bytes });
+const folder = (...children) => ({ kind: "folder", children });
+const size = totalBytes(folder(file(12), folder(file(8))));
+```
+
+**After**
+
+```javascript
+const file = bytes => ({ totalBytes: () => bytes });
+const folder = (...children) => ({
+  totalBytes: () => children.reduce((sum, child) => sum + child.totalBytes(), 0),
+});
+
+const size = folder(file(12), folder(file(8))).totalBytes();
+```
+
+[S4 Codes, Composite, calculating the duration of nested playlists](https://www.youtube.com/watch?v=g6Q_OwN9n84&t=38s)
